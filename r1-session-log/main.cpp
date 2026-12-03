@@ -22,7 +22,7 @@ public:
         data = new string[capacity];
     }
 
-    MyStack(const MyStack& other) {
+    MyStack(const MyStack& other) { //конструктор копирования для транзакции
         capacity = other.capacity;
         top_index = other.top_index;
         data = new string[capacity];
@@ -40,34 +40,34 @@ public:
         return *this;
     }
 
-    ~MyStack() {
+    ~MyStack() { //деструктор
         delete[] data;
     }
 
     void push(const string& val) {
-        if (top_index + 1 >= capacity) {
-            capacity *= 2;
-            string* new_data = new string[capacity];
-            for (int i = 0; i <= top_index; ++i) new_data[i] = data[i];
-            delete[] data;
-            data = new_data;
+        if (top_index + 1 >= capacity) { //есть ли место
+            capacity *= 2; // нету *= 2
+            string* new_data = new string[capacity]; //новый масив
+            for (int i = 0; i <= top_index; ++i) new_data[i] = data[i]; //копирование
+            delete[] data; //- старый
+            data = new_data; //присваивания старого адреса
         }
         data[++top_index] = val;
     }
 
     void pop() {
-        if (top_index >= 0) top_index--;
+        if (top_index >= 0) top_index--; //индекс ниже
     }
 
-    string top() const {
+    string top() const { //верхний
         return data[top_index];
     }
 
-    bool empty() const {
+    bool empty() const { //пуст ли
         return top_index == -1;
     }
 
-    int size() const {
+    int size() const { //текущее кол элементов
         return top_index + 1;
     }
 };
@@ -78,48 +78,48 @@ struct Session {
 };
 
 int main(int argc, char* argv[]) {
-    if (argc < 3) return 1;
+    if (argc < 3) return 1; // проверка количество входных файлов, аргументов in out
 
-    ifstream input(argv[1]);
-    ofstream output(argv[2]);
+    ifstream input(argv[1]); // открыл для чтения
+    ofstream output(argv[2]); // открыл для записи
 
-    if (!input.is_open() || !output.is_open()) return 1;
+    if (!input.is_open() || !output.is_open()) return 1; //открыл ли
 
     
-    unordered_map<string, MyStack> user_stacks;
+    unordered_map<string, MyStack> user_stacks; // хранилище стеков
     
-    vector<Session> open_sessions; 
+    vector<Session> open_sessions; //сесии 
     int sessions_count = 0;        
     
     
-    vector<string> scan_errors; 
-    vector<string> eof_errors;
+    vector<string> scan_errors; //ошибки по ходу чтения
+    vector<string> eof_errors; //конечные ошибки
 
-    string line;
+    string line; 
     int line_number = 0;
 
     
-    int current_active = 0;
-    int max_active = 0;
-    int peak_line = 0;
+    int current_active = 0; //текущая активность пользователей
+    int max_active = 0; // максимальная активность пользователей
+    int peak_line = 0; //номер строки пика
 
     
-    bool in_transaction = false;
-    int begin_line_num = 0;
-    unordered_map<string, MyStack> tx_snapshot_stacks;
-    vector<Session> tx_snapshot_sessions;
-    int tx_snapshot_active = 0;
+    bool in_transaction = false; //активность транзакции
+    int begin_line_num = 0; // номер строки начала транзакции
+    unordered_map<string, MyStack> tx_snapshot_stacks; //копия user_stack на момент BEGIN
+    vector<Session> tx_snapshot_sessions; //копия списка открытых сессий
+    int tx_snapshot_active = 0; //копия счетчика активности
 
-    while (getline(input, line)) {
+    while (getline(input, line)) { //читаем построчно файлик
         line_number++;
 
-        istringstream iss(line);
-        string command, name;
+        istringstream iss(line); // строка в поток, которую можно вытаскивать слова через пробел
+        string command, name; // login, logout name
         
-        if (!(iss >> command)) continue; 
+        if (!(iss >> command)) continue; // можно ли вытащить вытащить первое слово в command
 
         
-        if (command == "BEGIN") {
+        if (command == "BEGIN") { //если транзакция уже открыта - пищем ошибку, если нет то открываем
             if (in_transaction) {
                 scan_errors.push_back("ERROR " + to_string(line_number) + " nested_begin");
             } else {
@@ -132,7 +132,7 @@ int main(int argc, char* argv[]) {
             }
             continue;
         }
-        else if (command == "COMMIT") {
+        else if (command == "COMMIT") { // если не открыта ошибка
             if (!in_transaction) {
                 scan_errors.push_back("ERROR " + to_string(line_number) + " no_transaction");
             } else {
@@ -140,7 +140,7 @@ int main(int argc, char* argv[]) {
             }
             continue;
         }
-        else if (command == "ROLLBACK") {
+        else if (command == "ROLLBACK") { // если не открыта ошибка иначе возвращаем все из снимка и стираем все что внутри
             if (!in_transaction) {
                 scan_errors.push_back("ERROR " + to_string(line_number) + " no_transaction");
             } else {
@@ -154,8 +154,8 @@ int main(int argc, char* argv[]) {
         }
 
         
-        if (command == "LOGIN") {
-            if (!(iss >> name)) {
+        if (command == "LOGIN") { //строки login
+            if (!(iss >> name)) { // ничего лишнего в имени толькобуквы цифры
                 scan_errors.push_back("ERROR " + to_string(line_number) + " bad_event");
                 continue;
             }
@@ -175,11 +175,11 @@ int main(int argc, char* argv[]) {
                 continue;
             }
 
-            user_stacks[name].push(name);
-            open_sessions.push_back({line_number, name});
+            user_stacks[name].push(name); // все ок - кладет имя в стек в словаре.
+            open_sessions.push_back({line_number, name}); //запоминает в общий список
             
-            current_active++;
-            if (current_active > max_active) {
+            current_active++; // +1 в сети
+            if (current_active > max_active) { //обновление пика людей
                 max_active = current_active;
                 peak_line = line_number;
             }
@@ -205,13 +205,13 @@ int main(int argc, char* argv[]) {
                 continue;
             }
 
-            if (user_stacks.find(name) == user_stacks.end() || user_stacks[name].empty()) {
+            if (user_stacks.find(name) == user_stacks.end() || user_stacks[name].empty()) { //проверка на логин до логаута
                 scan_errors.push_back("ERROR " + to_string(line_number) + " logout_without_login");
             } else {
-                user_stacks[name].pop();
-                sessions_count++; 
+                user_stacks[name].pop(); //убираем из стека
+                sessions_count++;  // счетчик сессий+
                 
-                for (int i = open_sessions.size() - 1; i >= 0; --i) {
+                for (int i = open_sessions.size() - 1; i >= 0; --i) { //удаление из списка с конца
                     if (open_sessions[i].name == name) {
                         open_sessions.erase(open_sessions.begin() + i);
                         break;
@@ -219,21 +219,21 @@ int main(int argc, char* argv[]) {
                 }
                 current_active--;
             }
-        } else {
+        } else { //иначе команда которую мы не знаем не логин.
             scan_errors.push_back("ERROR " + to_string(line_number) + " bad_event");
         }
     }
 
     
-    if (in_transaction) {
+    if (in_transaction) { //если транзакция открыта а комита или роллбека небыло то ошимка
         
         eof_errors.push_back("ERROR " + to_string(begin_line_num) + " transaction_not_closed");
     }
 
     
-    sort(open_sessions.begin(), open_sessions.end(), [](const Session& a, const Session& b) {
+    sort(open_sessions.begin(), open_sessions.end(), [](const Session& a, const Session& b) { //сортируем открытые сессии по номеру строки а потом циклом проходимся и пишем нот клозет для каждого
         return a.line_num < b.line_num;
-    });
+    });//сортируем открытые сессии по номеру строки а потом циклом проходимся и пишем нот клозет для каждого
     for (const auto& s : open_sessions) {
         eof_errors.push_back("ERROR " + to_string(s.line_num) + " session_not_closed");
     }
@@ -251,6 +251,6 @@ int main(int argc, char* argv[]) {
 
     
     cerr << "# stats: peak_concurrent=" << max_active << " at line=" << peak_line << "\n";
-
+// вывод статистики в cerr пиковую кол людей и строка на которой был пик
     return 0;
 }
